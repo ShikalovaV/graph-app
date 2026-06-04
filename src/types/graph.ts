@@ -1,11 +1,11 @@
-export interface Node {
+export interface GraphNode {
     id: string;
     name: string;
     x: number;
     y: number;
 }
 
-export interface Edge {
+export interface GraphEdge {
     id: string;
     sourceId: string;
     targetId: string;
@@ -14,8 +14,8 @@ export interface Edge {
 }
 
 export interface GraphState {
-    nodes: Node[];
-    edges: Edge[];
+    nodes: GraphNode[];
+    edges: GraphEdge[];
     selectedNodeId?: string;
     selectedEdgeId?: string;
 }
