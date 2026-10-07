@@ -73,21 +73,22 @@ export const useGraphStore = defineStore("graph", {
         weight,
       };
       this.edges.push(newEdge);
-      return newEdge.id
+      return newEdge.id;
     },
 
     updateEdge(
       edgeId: string,
-      patch: Partial<Pick<GraphEdge, 'directed' | 'weight'>>,
+      patch: Partial<Pick<GraphEdge, "directed" | "weight">>,
     ): void {
-      const edge = this.edges.find((e) => e.id === edgeId)
-      if (!edge) return
+      const edge = this.edges.find((e) => e.id === edgeId);
+      if (!edge) return;
       if (patch.weight !== undefined) {
-        if (patch.weight < 0) throw new Error('Вес не может быть отрицательным')
-        edge.weight = patch.weight
+        if (patch.weight < 0)
+          throw new Error("Вес не может быть отрицательным");
+        edge.weight = patch.weight;
       }
       if (patch.directed !== undefined) {
-        edge.directed = patch.directed
+        edge.directed = patch.directed;
       }
     },
 
@@ -108,10 +109,104 @@ export const useGraphStore = defineStore("graph", {
       }
     },
 
-    importGraph(data: unknown) {
-      const graph = data as { nodes: GraphNode[]; edges: GraphEdge[] };
-      this.nodes = graph.nodes;
-      this.edges = graph.edges;
+    importGraph(data: unknown): ImportResult {
+      if (typeof data !== "object" || data === null) {
+        return { ok: false, error: "Файл не является JSON-объектом" };
+      }
+
+      const obj = data as Record<string, unknown>;
+
+      if (!Array.isArray(obj.nodes)) {
+        return {
+          ok: false,
+          error: "Отсутствует или не является массивом поле nodes",
+        };
+      }
+      if (!Array.isArray(obj.edges)) {
+        return {
+          ok: false,
+          error: "Отсутствует или не является массивом поле edges",
+        };
+      }
+
+      const nodes: GraphNode[] = [];
+      const nodeIds = new Set<string>();
+
+      for (const raw of obj.nodes) {
+        if (typeof raw !== "object" || raw === null) {
+          return { ok: false, error: "Один из узлов не является объектом" };
+        }
+        const n = raw as Record<string, unknown>;
+        if (
+          typeof n.id !== "string" ||
+          typeof n.name !== "string" ||
+          typeof n.x !== "number" ||
+          typeof n.y !== "number"
+        ) {
+          return {
+            ok: false,
+            error: `Некорректный узел: ${JSON.stringify(raw)}`,
+          };
+        }
+        if (nodeIds.has(n.id)) {
+          return { ok: false, error: `Дублирующийся id узла: ${n.id}` };
+        }
+        nodeIds.add(n.id);
+        nodes.push({ id: n.id, name: n.name, x: n.x, y: n.y });
+      }
+
+      const edges: GraphEdge[] = [];
+      const edgeIds = new Set<string>();
+
+      for (const raw of obj.edges) {
+        if (typeof raw !== "object" || raw === null) {
+          return { ok: false, error: "Одно из рёбер не является объектом" };
+        }
+        const e = raw as Record<string, unknown>;
+        if (
+          typeof e.id !== "string" ||
+          typeof e.sourceId !== "string" ||
+          typeof e.targetId !== "string" ||
+          typeof e.weight !== "number" ||
+          typeof e.directed !== "boolean"
+        ) {
+          return {
+            ok: false,
+            error: `Некорректное ребро: ${JSON.stringify(raw)}`,
+          };
+        }
+        if (edgeIds.has(e.id)) {
+          return { ok: false, error: `Дублирующийся id ребра: ${e.id}` };
+        }
+        if (!nodeIds.has(e.sourceId)) {
+          return {
+            ok: false,
+            error: `Ребро ссылается на несуществующий узел: ${e.sourceId}`,
+          };
+        }
+        if (!nodeIds.has(e.targetId)) {
+          return {
+            ok: false,
+            error: `Ребро ссылается на несуществующий узел: ${e.targetId}`,
+          };
+        }
+        if (e.weight < 0) {
+          return { ok: false, error: `Отрицательный вес ребра: ${e.weight}` };
+        }
+        edgeIds.add(e.id);
+        edges.push({
+          id: e.id,
+          sourceId: e.sourceId,
+          targetId: e.targetId,
+          weight: e.weight,
+          directed: e.directed,
+        });
+      }
+      this.nodes = nodes;
+      this.edges = edges;
+      this.selectedNodeId = undefined;
+      this.selectedEdgeId = undefined;
+      return { ok: true };
     },
 
     exportGraph(): string {
