@@ -210,19 +210,19 @@ export const useGraphStore = defineStore("graph", {
     },
 
     exportGraph(): string {
-      return JSON.stringify(
-        {
-          nodes: this.nodes,
-          edges: this.edges,
-        },
-        null,
-        2,
-      );
+      const payload: SerializedGraph = {
+        version: 1,
+        nodes: this.nodes,
+        edges: this.edges,
+      }
+      return JSON.stringify(payload, null, 2)
     },
 
-    clearGraph() {
-      this.nodes = [];
-      this.edges = [];
+    clearGraph(): void {
+      this.nodes = []
+      this.edges = []
+      this.selectedNodeId = undefined
+      this.selectedEdgeId = undefined
     },
   },
 });
