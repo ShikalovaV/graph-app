@@ -6,7 +6,7 @@ export function* dfsGenerator(
   edges: GraphEdge[],
 ): Generator<AlgorithmStep> {
   if (!nodes.find((n) => n.id === startNodeId)) {
-    throw new Error(`Стартовый узел ${startNodeId} не найден`)
+    throw new Error(`Стартовый узел ${startNodeId} не найден`);
   }
 
   const visited = new Set<string>();
@@ -14,12 +14,12 @@ export function* dfsGenerator(
   const path: string[] = [];
 
   yield {
-    type: 'enqueue', 
+    type: 'enqueue',
     nodeId: startNodeId,
     visited: [...visited],
     frontier: [...stack],
-    message: `Стартуем из узла ${startNodeId}. Указфваем его в стеке`
-  }
+    message: `Стартуем из узла ${startNodeId}. Указываем его в стеке`,
+  };
 
   while (stack.length > 0) {
     const nodeId = stack.pop()!;
@@ -37,15 +37,15 @@ export function* dfsGenerator(
       const neighbors = edges
         .filter((edge) => edge.sourceId === nodeId)
         .map((edge) => edge.targetId)
-        .reverse()
-      
+        .reverse();
+
       for (const neighbor of neighbors) {
         if (!visited.has(neighbor)) {
-            stack.push(neighbor)
-        }  
-      }  
+          stack.push(neighbor);
+        }
+      }
     }
   }
 
-  yield {type: 'finish', nodeId: '', currentPath: path}
+  yield { type: "finish", nodeId: "", currentPath: path };
 }
