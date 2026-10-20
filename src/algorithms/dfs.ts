@@ -38,8 +38,19 @@ export function* dfsGenerator(
         visited: [...visited],
         frontier: [...stack],
         message: `Узел ${nodeId} уже посещён, пропускаем`,
-      };
+      }
+      continue
     }
+
+    visited.add(nodeId)
+
+    yield {
+        type: "visit",
+        nodeId,
+        visited: [...visited],
+        frontier: [...stack],
+        message: `Посетили узел ${nodeId}`,
+      }
 
     if (!visited.has(nodeId)) {
       visited.add(nodeId);
