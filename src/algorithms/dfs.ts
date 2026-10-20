@@ -14,7 +14,7 @@ export function* dfsGenerator(
   const path: string[] = [];
 
   yield {
-    type: 'enqueue',
+    type: "enqueue",
     nodeId: startNodeId,
     visited: [...visited],
     frontier: [...stack],
@@ -25,11 +25,20 @@ export function* dfsGenerator(
     const nodeId = stack.pop()!;
 
     yield {
-      type: 'dequeue',
+      type: "dequeue",
       nodeId,
       visited: [...visited],
       frontier: [...stack],
-      message: `Достали из стека узел ${nodeId}`
+      message: `Достали из стека узел ${nodeId}`,
+    };
+    if (visited.has(nodeId)) {
+      yield {
+        type: "check-edge",
+        nodeId,
+        visited: [...visited],
+        frontier: [...stack],
+        message: `Узел ${nodeId} уже посещён, пропускаем`,
+      };
     }
 
     if (!visited.has(nodeId)) {
