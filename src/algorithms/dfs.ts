@@ -11,7 +11,6 @@ export function* dfsGenerator(
 
   const visited = new Set<string>();
   const stack: string[] = [startNodeId];
-  const path: string[] = [];
 
   yield {
     type: "enqueue",
@@ -38,42 +37,29 @@ export function* dfsGenerator(
         visited: [...visited],
         frontier: [...stack],
         message: `Узел ${nodeId} уже посещён, пропускаем`,
-      }
-      continue
+      };
+      continue;
     }
 
-    visited.add(nodeId)
+    visited.add(nodeId);
 
     yield {
-        type: "visit",
-        nodeId,
-        visited: [...visited],
-        frontier: [...stack],
-        message: `Посетили узел ${nodeId}`,
-      }
+      type: "visit",
+      nodeId,
+      visited: [...visited],
+      frontier: [...stack],
+      message: `Посетили узел ${nodeId}`,
+    };
 
-    if (!visited.has(nodeId)) {
-      visited.add(nodeId);
-      path.push(nodeId);
+    const neighbors = edges
+      .filter((edge) => edge.sourceId === nodeId)
+      .map((edge) => edge.targetId)
+      .reverse();
 
-      yield {
-        type: "visit",
-        nodeId,
-        currentPath: [...path],
-      };
-
-      const neighbors = edges
-        .filter((edge) => edge.sourceId === nodeId)
-        .map((edge) => edge.targetId)
-        .reverse();
-
-      for (const neighbor of neighbors) {
-        if (!visited.has(neighbor)) {
-          stack.push(neighbor);
-        }
+    for (const neighbor of neighbors) {
+      if (!visited.has(neighbor)) {
+        stack.push(neighbor);
       }
     }
   }
-
-  yield { type: "finish", nodeId: "", currentPath: path };
 }
