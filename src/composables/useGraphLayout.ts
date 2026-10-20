@@ -16,12 +16,16 @@ export function useGraphLayout() {
     const count = nodes.length;
     if (count === 0) return result;
 
+    const safeRadius = Math.max(0, radius)
+
+    const startAngle = -Math.PI / 2
+
     nodes.forEach((node, index) => {
-      const angle = (index / count) * 2 * Math.PI;
-      return {
+      const angle = startAngle + (index / count) * 2 * Math.PI;
+      result[node.id] = {
         ...node,
-        x: centerX + radius * Math.cos(angle),
-        y: centerY + radius * Math.sin(angle),
+        x: centerX + safeRadius * Math.cos(angle),
+        y: centerY + safeRadius * Math.sin(angle),
       };
     })
 
