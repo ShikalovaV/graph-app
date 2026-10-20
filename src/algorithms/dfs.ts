@@ -5,6 +5,10 @@ export function* dfsGenerator(
   nodes: GraphNode[],
   edges: GraphEdge[],
 ): Generator<AlgorithmStep> {
+  if (!nodes.find((n) => n.id === startNodeId)) {
+    throw new Error(`Стартовый узел ${startNodeId} не найден`)
+  }
+
   const visited = new Set<string>();
   const stack: string[] = [startNodeId];
   const path: string[] = [];
