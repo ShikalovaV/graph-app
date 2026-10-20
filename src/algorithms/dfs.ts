@@ -13,6 +13,14 @@ export function* dfsGenerator(
   const stack: string[] = [startNodeId];
   const path: string[] = [];
 
+  yield {
+    type: 'enqueue', 
+    nodeId: startNodeId,
+    visited: [...visited],
+    frontier: [...stack],
+    message: `Стартуем из узла ${startNodeId}. Указфваем его в стеке`
+  }
+
   while (stack.length > 0) {
     const nodeId = stack.pop()!;
 
