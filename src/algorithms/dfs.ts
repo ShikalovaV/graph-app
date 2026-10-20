@@ -1,5 +1,21 @@
 import { GraphNode, GraphEdge, AlgorithmStep } from "../types/graph";
 
+function getNeighbors(
+  nodeId: string,
+  edges: GraphEdge[],
+): { neighborId: string; edgeId: string }[] {
+  const result: { neighborId: string; edgeId: string }[] = [];
+  for (const edge of edges) {
+    if (edge.sourceId === nodeId) {
+      result.push({ neighborId: edge.targetId, edgeId: edge.id });
+    }
+    if (!edge.directed && edge.targetId === nodeId) {
+      result.push({ neighborId: edge.sourceId, edgeId: edge.id });
+    }
+  }
+  return result;
+}
+
 export function* dfsGenerator(
   startNodeId: string,
   nodes: GraphNode[],
@@ -51,15 +67,37 @@ export function* dfsGenerator(
       message: `Посетили узел ${nodeId}`,
     };
 
-    const neighbors = edges
-      .filter((edge) => edge.sourceId === nodeId)
-      .map((edge) => edge.targetId)
-      .reverse();
+    const neighbors = getNeighbors(nodeId, edges).reverse();
 
-    for (const neighbor of neighbors) {
-      if (!visited.has(neighbor)) {
-        stack.push(neighbor);
-      }
+    for (const { neighborId, edgeId } of neighbors) {
+      if (visited.has(neighborId)) continue;
+
+      yield {
+        type: "check-edge",
+        nodeId,
+        edgeId,
+        visited: [...visited],
+        frontier: [...stack],
+        message: `Смотрим ребро ${nodeId} -> ${neighborId}`,
+      };
+
+      stack.push(neighborId);
+
+      yield {
+        type: "enqueue",
+        nodeId: neighborId,
+        edgeId,
+        visited: [...visited],
+        frontier: [...stack],
+        message: `Кладем ${neighborId} в стек`,
+      };
     }
   }
+
+  yield {
+    type: "finish",
+    visited: [...visited],
+    frontier: [],
+    message: `DFS завершен. Порядок обхода: ${[...visited].join(" -> ")}`,
+  };
 }
