@@ -24,6 +24,14 @@ export function* dfsGenerator(
   while (stack.length > 0) {
     const nodeId = stack.pop()!;
 
+    yield {
+      type: 'dequeue',
+      nodeId,
+      visited: [...visited],
+      frontier: [...stack],
+      message: `Достали из стека узел ${nodeId}`
+    }
+
     if (!visited.has(nodeId)) {
       visited.add(nodeId);
       path.push(nodeId);
