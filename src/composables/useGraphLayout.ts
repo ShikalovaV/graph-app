@@ -1,21 +1,34 @@
-import type { GraphNode } from '../types/graph'
+import type { GraphNode } from "../types/graph";
+
+export interface Point {
+  x: number;
+  y: number;
+}
 
 export function useGraphLayout() {
-    const layoutCircle = (nodes: GraphNode[], centerX: number, centerY: number, radius: number): GraphNode[] => {
-        const count = nodes.length
-        if (count === 0) return []
+  const layoutCircle = (
+    nodes: GraphNode[],
+    centerX: number,
+    centerY: number,
+    radius: number,
+  ): Record<string, Point> => {
+    const result: Record<string, Point> = {}
+    const count = nodes.length;
+    if (count === 0) return result;
 
-        return nodes.map((node, index) => {
-            const angle = (index/count) * 2 * Math.PI
-            return {
-                ...node,
-                x: centerX + radius * Math.cos(angle),
-                y: centerY + radius * Math.sin(angle)
-            }          
-        })
-    }
-    
-    return {
-        layoutCircle
-    }
+    nodes.forEach((node, index) => {
+      const angle = (index / count) * 2 * Math.PI;
+      return {
+        ...node,
+        x: centerX + radius * Math.cos(angle),
+        y: centerY + radius * Math.sin(angle),
+      };
+    })
+
+    return result
+  };
+
+  return {
+    layoutCircle,
+  };
 }
