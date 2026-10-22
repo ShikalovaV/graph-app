@@ -5,10 +5,13 @@ import GraphCanvas from "./components/GraphCanvas.vue";
 import AlgorithmPanel from "./components/AlgorithmPanel.vue";
 import ImportExport from "./components/ImportExport.vue";
 
+import type { AlgorithmStep } from "./types/graph.js";
+const currentStep = ref<AlgorithmStep | null>(null)
+
 import { useGraphStore } from "./stores/graphStore";
 const graphStore = useGraphStore();
 
-import { onMounted } from "vue";
+import { onMounted, ref } from "vue";
 
 onMounted(() => {
   if (!import.meta.env.DEV) return;
@@ -41,11 +44,11 @@ onMounted(() => {
       </aside>
 
       <main class="canvas-area">
-        <GraphCanvas />
+        <GraphCanvas :current-step="currentStep" />
       </main>
 
       <aside class="sidebar right-sidebar">
-        <AlgorithmPanel />
+        <AlgorithmPanel @step="currentStep = $event"/>
         <ImportExport />
       </aside>
     </div>
