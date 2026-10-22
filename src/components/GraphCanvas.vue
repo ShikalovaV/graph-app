@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch, computed } from "vue";
-import type { GraphNode } from "../types/graph";
+import type { GraphNode, AlgorithmStep } from "../types/graph";
 import { useGraphStore } from "../stores/graphStore";
+
+const props = defineProps<{ currentStep?: AlgorithmStep | null }>();
 
 const graphStore = useGraphStore();
 
@@ -27,11 +29,13 @@ const dragging = ref(false);
 const dragTarget = ref<GraphNode | null>(null);
 const dragStartX = ref(0);
 const dragStartY = ref(0);
+const downPoint = ref<{ x: number; y: number } | null>(null);
 
 // Константы
 const NODE_RADIUS = 30;
 const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 3;
+const CLICK_THRESHOLD = 5;
 
 // Флаг для отслеживания, было ли уже начальное центрирование
 let hasCentered = false;
@@ -50,6 +54,15 @@ function screenToCanvas(screenX: number, screenY: number, rect: DOMRect) {
 // Центрирование графа
 function centerGraph() {
   if (graphStore.nodes.length === 0) return;
+
+  if (graphStore.nodes.length === 1) {
+    const n = graphStore.nodes[0];
+    scale.value = 1;
+    offsetX.value = width.value / 2 - n.x;
+    offsetY.value = height.value / 2 - n.y;
+    draw();
+    return;
+  }
 
   // Находим границы графа
   let minX = Infinity,
@@ -103,7 +116,14 @@ function draw() {
   // Рисуем сетку для ориентира
   drawGrid(ctx);
 
-  // Сохраняем состояние canvas
+  //Map для быстрого доступа к узлам по id
+  const nodeMap = new Map(graphStore.nodes.map((n) => [n.id, n]));
+
+  const step = props.currentStep ?? null;
+  const visitedSet = new Set(step?.visited ?? []);
+  const currentId = step?.nodeId;
+  const currentEdgeId = step?.edgeId;
+
   ctx.save();
 
   // Применяем трансформации (зум и панорамирование)
@@ -112,8 +132,8 @@ function draw() {
 
   // Рисуем ребра
   graphStore.edges.forEach((edge) => {
-    const source = graphStore.getNodeById(edge.sourceId);
-    const target = graphStore.getNodeById(edge.targetId);
+    const source = nodeMap.get(edge.sourceId);
+    const target = nodeMap.get(edge.targetId);
 
     if (!source || !target) return;
 
@@ -131,8 +151,13 @@ function draw() {
     ctx.moveTo(startX, startY);
     ctx.lineTo(endX, endY);
 
-    ctx.strokeStyle = edge.directed ? "#22c55e" : "#3b82f6";
-    ctx.lineWidth = 2;
+    if (step && edge.id === currentEdgeId) {
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 4;
+    } else {
+      ctx.strokeStyle = edge.directed ? "#22c55e" : "#3b82f6";
+      ctx.lineWidth = 2;
+    }
     ctx.stroke();
 
     // Рисуем стрелку для направленных ребер
@@ -140,30 +165,26 @@ function draw() {
       drawArrow(ctx, endX, endY, angle);
     }
 
-    // Рисуем вес
-    if (edge.weight !== undefined) {
-      const midX = (source.x + target.x) / 2;
-      const midY = (source.y + target.y) / 2;
-      ctx.fillStyle = "#000000";
-      ctx.font = `${14 / scale.value}px Arial`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
+    const midX = (source.x + target.x) / 2;
+    const midY = (source.y + target.y) / 2;
+    ctx.fillStyle = "#000000";
+    ctx.font = `${14 / scale.value}px Arial`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
 
-      // Рисуем фон для веса
-      const text = edge.weight.toString();
-      const metrics = ctx.measureText(text);
-      const padding = 4;
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(
-        midX - metrics.width / 2 - padding,
-        midY - 10 - 8,
-        metrics.width + padding * 2,
-        16,
-      );
-
-      ctx.fillStyle = "#000000";
-      ctx.fillText(text, midX, midY - 10);
-    }
+    // Рисуем фон для веса
+    const text = edge.weight.toString();
+    const metrics = ctx.measureText(text);
+    const padding = 4;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(
+      midX - metrics.width / 2 - padding,
+      midY - 10 - 8,
+      metrics.width + padding * 2,
+      16,
+    );
+    ctx.fillStyle = "#000000";
+    ctx.fillText(text, midX, midY - 10);
   });
 
   // Рисуем узлы
@@ -175,7 +196,15 @@ function draw() {
     ctx.shadowBlur = 5;
     ctx.shadowColor = "rgba(0,0,0,0.3)";
 
-    ctx.fillStyle = "#3b82f6";
+    let fill = "#3b82f6";
+    if (step) {
+      if (node.id === currentId)
+        fill = "#f59e0b"; // текущий
+      else if (visitedSet.has(node.id)) fill = "#22c55e"; // посещённый
+    } else if (graphStore.selectedNodeId === node.id) {
+      fill = "#8b5cf6"; // выделенный узел.
+    }
+    ctx.fillStyle = fill;
     ctx.fill();
 
     ctx.strokeStyle = "#1e40af";
@@ -292,6 +321,8 @@ function handleMouseDown(e: MouseEvent) {
   const canvas = canvasRef.value;
   if (!canvas) return;
 
+  downPoint.value = { x: e.clientX, y: e.clientY };
+
   const rect = canvas.getBoundingClientRect();
   const { x: mouseX, y: mouseY } = screenToCanvas(e.clientX, e.clientY, rect);
 
@@ -334,7 +365,6 @@ function handleMouseMove(e: MouseEvent) {
       mouseX - dragStartX.value,
       mouseY - dragStartY.value,
     );
-    draw();
   } else if (isPanning.value) {
     // Панорамирование
     const dx = e.clientX - panStartX.value;
@@ -347,10 +377,28 @@ function handleMouseMove(e: MouseEvent) {
   }
 }
 
-function handleMouseUp() {
+function handleMouseUp(e: MouseEvent) {
+  if (downPoint.value) {
+    const dx = e.clientX - downPoint.value.x;
+    const dy = e.clientY - downPoint.value.y;
+    const moved = Math.sqrt(dx * dx + dy * dy) > CLICK_THRESHOLD;
+
+    if (!moved && dragTarget.value) {
+      // клик по узлу.
+      graphStore.selectedNodeId =
+        graphStore.selectedNodeId === dragTarget.value.id
+          ? undefined
+          : dragTarget.value.id;
+    } else if (!moved && !dragTarget.value && e.button === 0) {
+      // Клик по пустому месту — снимаем выделение.
+      graphStore.selectedNodeId = undefined;
+      graphStore.selectedEdgeId = undefined;
+    }
+  }
   dragging.value = false;
   dragTarget.value = null;
   isPanning.value = false;
+  downPoint.value = null;
 
   if (canvasRef.value) {
     canvasRef.value.style.cursor = "grab";
@@ -369,6 +417,8 @@ function resizeCanvas() {
     // Центрируем при изменении размера, если есть узлы
     if (graphStore.nodes.length > 0) {
       centerGraph();
+    } else {
+      draw(); // Перерисовываем фон и сетку для пустого графа
     }
   }
 }
@@ -423,7 +473,7 @@ onUnmounted(() => {
 
 // Следим за изменениями графа
 watch(
-  () => [graphStore.nodes, graphStore.edges],
+  () => [graphStore.nodes, graphStore.edges, props.currentStep],
   () => {
     draw();
     // Центрируем только один раз при появлении узлов
@@ -442,6 +492,7 @@ defineExpose({
   resetView,
   zoomIn,
   zoomOut,
+  centerGraph,
 });
 </script>
 
