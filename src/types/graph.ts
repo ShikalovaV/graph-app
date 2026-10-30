@@ -36,6 +36,7 @@ export interface AlgorithmStep {
   visited: string[]           // множество посещённых на этом шаге
   frontier: string[]          // стек или очередь
   distances?: Record<string, number>  // только для Dijkstra
+  parents?: Record<string, string | null> // для восстановления пути (nodeId -> parentId)
   message: string             // читаемое описание шага
 }
 
