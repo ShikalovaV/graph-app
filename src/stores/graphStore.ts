@@ -17,6 +17,46 @@ export const useGraphStore = defineStore("graph", {
   }),
 
   getters: {
+    adjacencyList: (state) => {
+      const map = new Map<
+        string,
+        Array<{
+          targetId: string;
+          weight: number;
+          edgeId: string;
+          directed: boolean;
+        }>
+      >();
+
+      for (const node of state.nodes) {
+        map.set(node.id, []);
+      }
+
+      for (const edge of state.edges) {
+        //Добавляем ребро из sourсe в target
+        if (!map.has(edge.sourceId)) map.set(edge.sourceId, []);
+        map.get(edge.sourceId)!.push({
+          targetId: edge.targetId,
+          weight: edge.weight,
+          edgeId: edge.id,
+          directed: edge.directed,
+        });
+
+        // Если ребро ненаправленное, добавляем обратное
+        if (!edge.directed) {
+          if (!map.has(edge.targetId)) map.set(edge.targetId, []);
+          map.get(edge.targetId)!.push({
+            targetId: edge.sourceId,
+            weight: edge.weight,
+            edgeId: edge.id,
+            directed: false,
+          });
+        }
+      }
+
+      return map;
+    },
+
     getNodeById: (state) => (id: string) =>
       state.nodes.find((node) => node.id === id),
 
@@ -44,6 +84,11 @@ export const useGraphStore = defineStore("graph", {
       this.edges = this.edges.filter(
         (edge) => edge.sourceId !== nodeId && edge.targetId !== nodeId,
       );
+      if (this.selectedNodeId === nodeId) this.selectedNodeId = undefined;
+      if (this.selectedEdgeId) {
+        const edge = this.edges.find((e) => e.id === this.selectedEdgeId);
+        if (!edge) this.selectedEdgeId = undefined;
+      }
     },
 
     addEdge(
@@ -63,6 +108,19 @@ export const useGraphStore = defineStore("graph", {
       }
       if (weight < 0) {
         throw new Error("Вес ребра не может быть отрицательным");
+      }
+      if (!Number.isFinite(weight)) {
+        throw new Error("Вес ребра должен быть конечным числом");
+      }
+
+      const exists = this.edges.some(
+        (e) =>
+          e.sourceId === sourceId &&
+          e.targetId === targetId &&
+          e.directed === directed,
+      );
+      if (exists) {
+        throw new Error("Такое ребро уже существует");
       }
 
       const newEdge: GraphEdge = {
@@ -94,6 +152,7 @@ export const useGraphStore = defineStore("graph", {
 
     deleteEdge(edgeId: string) {
       this.edges = this.edges.filter((edge) => edge.id !== edgeId);
+      if (this.selectedEdgeId === edgeId) this.selectedEdgeId = undefined;
     },
 
     renameNode(nodeId: string, newName: string) {
@@ -193,6 +252,12 @@ export const useGraphStore = defineStore("graph", {
         if (e.weight < 0) {
           return { ok: false, error: `Отрицательный вес ребра: ${e.weight}` };
         }
+        if (!Number.isFinite(e.weight)) {
+          return {
+            ok: false,
+            error: `Вес ребра должен быть конечным числом: ${e.weight}`,
+          };
+        }
         edgeIds.add(e.id);
         edges.push({
           id: e.id,
@@ -214,15 +279,15 @@ export const useGraphStore = defineStore("graph", {
         version: 1,
         nodes: this.nodes,
         edges: this.edges,
-      }
-      return JSON.stringify(payload, null, 2)
+      };
+      return JSON.stringify(payload, null, 2);
     },
 
     clearGraph(): void {
-      this.nodes = []
-      this.edges = []
-      this.selectedNodeId = undefined
-      this.selectedEdgeId = undefined
+      this.nodes = [];
+      this.edges = [];
+      this.selectedNodeId = undefined;
+      this.selectedEdgeId = undefined;
     },
   },
 });
