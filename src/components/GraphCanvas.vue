@@ -22,6 +22,10 @@ const panStartY = ref(0);
 const panStartOffsetX = ref(0);
 const panStartOffsetY = ref(0);
 
+// для хранения локальных изменений во время drag
+const dragOffsetX = ref(0);
+const dragOffsetY = ref(0);
+
 const width = ref(800);
 const height = ref(600);
 
@@ -39,6 +43,9 @@ const CLICK_THRESHOLD = 5;
 
 // Флаг для отслеживания, было ли уже начальное центрирование
 let hasCentered = false;
+
+// Флаг для сохранения изменений, при изменении размера окна
+let hasUserInteracted = false;
 
 // Вычисляемое значение для отображения масштаба в процентах
 const scalePercent = computed(() => Math.round(scale.value * 100));
@@ -137,36 +144,56 @@ function draw() {
 
     if (!source || !target) return;
 
-    // Вычисляем точки на границе узлов
-    const angle = Math.atan2(target.y - source.y, target.x - source.x);
+    // Учитываем dragOffset для узлов, которые перетаскиваются
+    let sourceX = source.x;
+    let sourceY = source.y;
+    let targetX = target.x;
+    let targetY = target.y;
 
-    const startX = source.x + NODE_RADIUS * Math.cos(angle);
-    const startY = source.y + NODE_RADIUS * Math.sin(angle);
+    if (dragging.value && dragTarget.value) {
+      if (dragTarget.value.id === source.id) {
+        sourceX += dragOffsetX.value;
+        sourceY += dragOffsetY.value;
+      }
+      if (dragTarget.value.id === target.id) {
+        targetX += dragOffsetX.value;
+        targetY += dragOffsetY.value;
+      }
+    }
 
-    const endX = target.x - NODE_RADIUS * Math.cos(angle);
-    const endY = target.y - NODE_RADIUS * Math.sin(angle);
+    const angle = Math.atan2(targetY - sourceY, targetX - sourceX);
+
+    const startX = sourceX + NODE_RADIUS * Math.cos(angle);
+    const startY = sourceY + NODE_RADIUS * Math.sin(angle);
+
+    const endX = targetX - NODE_RADIUS * Math.cos(angle);
+    const endY = targetY - NODE_RADIUS * Math.sin(angle);
 
     // Рисуем линию
     ctx.beginPath();
     ctx.moveTo(startX, startY);
     ctx.lineTo(endX, endY);
 
-    if (step && edge.id === currentEdgeId) {
-      ctx.strokeStyle = "#f59e0b";
-      ctx.lineWidth = 4;
-    } else {
-      ctx.strokeStyle = edge.directed ? "#22c55e" : "#3b82f6";
-      ctx.lineWidth = 2;
-    }
+    // Определяем цвет ребра
+    const edgeColor =
+      step && edge.id === currentEdgeId
+        ? "#f59e0b"
+        : edge.directed
+          ? "#22c55e"
+          : "#3b82f6";
+
+    ctx.strokeStyle = edgeColor;
+    ctx.lineWidth = step && edge.id === currentEdgeId ? 4 : 2;
     ctx.stroke();
 
-    // Рисуем стрелку для направленных ребер
+    // Рисуем стрелку
     if (edge.directed) {
-      drawArrow(ctx, endX, endY, angle);
+      drawArrow(ctx, endX, endY, angle, edgeColor);
     }
 
-    const midX = (source.x + target.x) / 2;
-    const midY = (source.y + target.y) / 2;
+    const midX = (sourceX + targetX) / 2;
+    const midY = (sourceY + targetY) / 2;
+
     ctx.fillStyle = "#000000";
     ctx.font = `${14 / scale.value}px Arial`;
     ctx.textAlign = "center";
@@ -189,14 +216,24 @@ function draw() {
 
   // Рисуем узлы
   graphStore.nodes.forEach((node) => {
+    let drawX = node.x;
+    let drawY = node.y;
+
+    // Если этот узел сейчас тащим, рисуем его с учётом оффсета
+    if (dragging.value && dragTarget.value && dragTarget.value.id === node.id) {
+      drawX += dragOffsetX.value;
+      drawY += dragOffsetY.value;
+    }
+
     ctx.beginPath();
-    ctx.arc(node.x, node.y, NODE_RADIUS, 0, 2 * Math.PI);
+    ctx.arc(drawX, drawY, NODE_RADIUS, 0, 2 * Math.PI);
 
     // Тень для узлов
     ctx.shadowBlur = 5;
     ctx.shadowColor = "rgba(0,0,0,0.3)";
 
     let fill = "#3b82f6";
+
     if (step) {
       if (node.id === currentId)
         fill = "#f59e0b"; // текущий
@@ -218,7 +255,7 @@ function draw() {
     ctx.font = `bold ${16 / scale.value}px Arial`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(node.name, node.x, node.y);
+    ctx.fillText(node.name, drawX, drawY);
   });
 
   ctx.restore();
@@ -226,14 +263,16 @@ function draw() {
 
 function drawGrid(ctx: CanvasRenderingContext2D) {
   const gridSize = 50;
-  const startX = -offsetX.value / scale.value;
-  const startY = -offsetY.value / scale.value;
-  const endX = startX + width.value / scale.value;
-  const endY = startY + height.value / scale.value;
 
   ctx.save();
   ctx.strokeStyle = "#e2e8f0";
   ctx.lineWidth = 0.5;
+
+  // рисуесм сетку на весь canvas
+  const startX = 0;
+  const startY = 0;
+  const endX = width.value;
+  const endY = height.value;
 
   // Вертикальные линии
   for (
@@ -267,6 +306,7 @@ function drawArrow(
   x: number,
   y: number,
   angle: number,
+  color: string,
 ) {
   const arrowSize = 12;
 
@@ -283,12 +323,12 @@ function drawArrow(
   ctx.moveTo(x, y);
   ctx.lineTo(leftX, leftY);
   ctx.lineTo(rightX, rightY);
-  ctx.fillStyle = "#22c55e";
+  ctx.fillStyle = color;
   ctx.fill();
 }
 
 function handleWheel(e: WheelEvent) {
-  e.preventDefault();
+  hasUserInteracted = true;
 
   const canvas = canvasRef.value;
   if (!canvas) return;
@@ -318,6 +358,8 @@ function handleWheel(e: WheelEvent) {
 }
 
 function handleMouseDown(e: MouseEvent) {
+  hasUserInteracted = true;
+
   const canvas = canvasRef.value;
   if (!canvas) return;
 
@@ -334,21 +376,88 @@ function handleMouseDown(e: MouseEvent) {
   });
 
   if (clickedNode) {
-    // Перетаскивание узла
     dragging.value = true;
     dragTarget.value = clickedNode;
     dragStartX.value = mouseX - clickedNode.x;
     dragStartY.value = mouseY - clickedNode.y;
+    dragOffsetX.value = 0;
+    dragOffsetY.value = 0;
     canvas.style.cursor = "grabbing";
-  } else if (e.button === 0) {
-    // Панорамирование (только если не нажали на узел)
-    isPanning.value = true;
-    panStartX.value = e.clientX;
-    panStartY.value = e.clientY;
-    panStartOffsetX.value = offsetX.value;
-    panStartOffsetY.value = offsetY.value;
-    canvas.style.cursor = "grabbing";
+  } else {
+    // проверяем клик по ребру, находим ближайшее
+    let clickedEdgeId: string | undefined;
+    let minDistance = 10; // допускаемое в пикселях
+
+    graphStore.edges.forEach((edge) => {
+      const source = graphStore.nodes.find((n) => n.id === edge.sourceId);
+      const target = graphStore.nodes.find((n) => n.id === edge.targetId);
+      if (!source || !target) return;
+
+      const dist = pointToLineDistance(
+        mouseX,
+        mouseY,
+        source.x,
+        source.y,
+        target.x,
+        target.y,
+      );
+      if (dist < minDistance) {
+        minDistance = dist;
+        clickedEdgeId = edge.id;
+      }
+    });
+
+    if (clickedEdgeId) {
+      graphStore.selectedEdgeId =
+        graphStore.selectedEdgeId === clickedEdgeId ? undefined : clickedEdgeId;
+      graphStore.selectedNodeId = undefined;
+    } else if (e.button === 0) {
+      // Панорамирование
+      isPanning.value = true;
+      panStartX.value = e.clientX;
+      panStartY.value = e.clientY;
+      panStartOffsetX.value = offsetX.value;
+      panStartOffsetY.value = offsetY.value;
+      canvas.style.cursor = "grabbing";
+    }
   }
+}
+
+function pointToLineDistance(
+  px: number,
+  py: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+) {
+  const A = px - x1;
+  const B = py - y1;
+  const C = x2 - x1;
+  const D = y2 - y1;
+
+  const dot = A * C + B * D;
+  const lenSq = C * C + D * D;
+  let param = -1;
+
+  if (lenSq !== 0) param = dot / lenSq;
+
+  let xx, yy;
+
+  if (param < 0) {
+    xx = x1;
+    yy = y1;
+  } else if (param > 1) {
+    xx = x2;
+    yy = y2;
+  } else {
+    xx = x1 + param * C;
+    yy = y1 + param * D;
+  }
+
+  const dx = px - xx;
+  const dy = py - yy;
+  return Math.sqrt(dx * dx + dy * dy);
 }
 
 function handleMouseMove(e: MouseEvent) {
@@ -360,11 +469,12 @@ function handleMouseMove(e: MouseEvent) {
     const rect = canvas.getBoundingClientRect();
     const { x: mouseX, y: mouseY } = screenToCanvas(e.clientX, e.clientY, rect);
 
-    graphStore.updateNodePosition(
-      dragTarget.value.id,
-      mouseX - dragStartX.value,
-      mouseY - dragStartY.value,
-    );
+    // считаем смещение локально (без обновления стора)
+    dragOffsetX.value = mouseX - dragStartX.value - dragTarget.value.x;
+    dragOffsetY.value = mouseY - dragStartY.value - dragTarget.value.y;
+
+    // перерисовываем canvas
+    draw();
   } else if (isPanning.value) {
     // Панорамирование
     const dx = e.clientX - panStartX.value;
@@ -384,19 +494,37 @@ function handleMouseUp(e: MouseEvent) {
     const moved = Math.sqrt(dx * dx + dy * dy) > CLICK_THRESHOLD;
 
     if (!moved && dragTarget.value) {
-      // клик по узлу.
+      // клик по узлу без перетаскивания
       graphStore.selectedNodeId =
         graphStore.selectedNodeId === dragTarget.value.id
           ? undefined
           : dragTarget.value.id;
+      graphStore.selectedEdgeId = undefined;
     } else if (!moved && !dragTarget.value && e.button === 0) {
-      // Клик по пустому месту — снимаем выделение.
+      // клик по пустому месту — снимаем выделение.
       graphStore.selectedNodeId = undefined;
       graphStore.selectedEdgeId = undefined;
     }
   }
+
+  // если узел перетащили, накопленное изменение применяется ОДИН раз
+  if (dragging.value && dragTarget.value) {
+    graphStore.updateNodePosition(
+      dragTarget.value.id,
+      dragTarget.value.x + dragOffsetX.value,
+      dragTarget.value.y + dragOffsetY.value,
+    );
+
+    // перетащенный узел становится выбранным
+    graphStore.selectedNodeId = dragTarget.value.id;
+    graphStore.selectedEdgeId = undefined;
+  }
+
+  // Сброс состояний
   dragging.value = false;
   dragTarget.value = null;
+  dragOffsetX.value = 0;
+  dragOffsetY.value = 0;
   isPanning.value = false;
   downPoint.value = null;
 
@@ -414,11 +542,11 @@ function resizeCanvas() {
     canvasRef.value.width = width.value;
     canvasRef.value.height = height.value;
 
-    // Центрируем при изменении размера, если есть узлы
-    if (graphStore.nodes.length > 0) {
+    // Центрируем только если пользователь еще не взаимодействовал с графом
+    if (!hasUserInteracted && graphStore.nodes.length > 0) {
       centerGraph();
     } else {
-      draw(); // Перерисовываем фон и сетку для пустого графа
+      draw(); // Просто перерисовываем с новыми размерами
     }
   }
 }
@@ -473,7 +601,13 @@ onUnmounted(() => {
 
 // Следим за изменениями графа
 watch(
-  () => [graphStore.nodes, graphStore.edges, props.currentStep],
+  () => [
+    graphStore.nodes,
+    graphStore.edges,
+    props.currentStep,
+    graphStore.selectedNodeId,
+    graphStore.selectedEdgeId,
+  ],
   () => {
     draw();
     // Центрируем только один раз при появлении узлов
@@ -497,7 +631,7 @@ defineExpose({
 </script>
 
 <template>
-  <div ref="containerRef" class="graph-canvas" @wheel="handleWheel">
+  <div ref="containerRef" class="graph-canvas">
     <canvas
       ref="canvasRef"
       :width="width"
@@ -507,6 +641,7 @@ defineExpose({
       @mousemove="handleMouseMove"
       @mouseup="handleMouseUp"
       @mouseleave="handleMouseUp"
+      @wheel.prevent="handleWheel"
     />
     <!-- Информация о масштабе -->
     <div class="zoom-info">
