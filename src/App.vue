@@ -1,22 +1,23 @@
 <script setup lang="ts">
+import { ref, onMounted } from "vue";
+import { useGraphStore } from "./stores/graphStore";
+import type { AlgorithmStep } from "./types/graph";
+
 import NodeEditor from "./components/NodeEditor.vue";
 import EdgeEditor from "./components/EdgeEditor.vue";
 import GraphCanvas from "./components/GraphCanvas.vue";
 import AlgorithmPanel from "./components/AlgorithmPanel.vue";
 import ImportExport from "./components/ImportExport.vue";
 
-import type { AlgorithmStep } from "./types/graph.js";
-const currentStep = ref<AlgorithmStep | null>(null)
-
-import { useGraphStore } from "./stores/graphStore";
 const graphStore = useGraphStore();
 
-import { onMounted, ref } from "vue";
+const currentStep = ref<AlgorithmStep | null>(null);
 
 onMounted(() => {
+  // Создаем демо-граф только в режиме разработки и если граф пуст
   if (!import.meta.env.DEV) return;
   if (graphStore.nodes.length > 0) return;
-  
+
   const nodeAId = graphStore.addNode("A", 300, 200);
   const nodeBId = graphStore.addNode("B", 500, 200);
   const nodeCId = graphStore.addNode("C", 400, 350);
@@ -48,7 +49,7 @@ onMounted(() => {
       </main>
 
       <aside class="sidebar right-sidebar">
-        <AlgorithmPanel @step="currentStep = $event"/>
+        <AlgorithmPanel @step-change="currentStep = $event" />
         <ImportExport />
       </aside>
     </div>
