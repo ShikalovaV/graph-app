@@ -213,6 +213,8 @@ const getNodeName = computed(() => {
   padding: 16px;
   border-radius: 12px;
   color: white;
+  width: 100%;
+  height: 100%;
   box-sizing: border-box;
   font-family: "Segoe UI", sans-serif;
 }
@@ -223,7 +225,7 @@ const getNodeName = computed(() => {
 }
 
 .control-group {
-  margin-bottom: 12px;
+  margin-bottom: 24px;
 }
 
 .control-group label {

@@ -92,12 +92,12 @@ onMounted(() => {
 }
 
 .sidebar {
-  width: 280px;
+  width: 320px;
   background: white;
   border-radius: 12px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   overflow-y: auto;
-  padding: 1rem;
+  /* padding: 1rem; */
   display: flex;
   flex-direction: column;
   gap: 1rem;
