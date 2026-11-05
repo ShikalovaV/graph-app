@@ -125,6 +125,7 @@ function renameNode() {
   padding: 8px 12px;
   border: 1px solid #cbd5e1;
   background-color: #ffffff;
+  -webkit-text-fill-color: #1e2022;
   border-radius: 6px;
   font-size: 13px;
 }
