@@ -10,7 +10,7 @@ const graphStore = useGraphStore();
 const startNodeId = ref<string | null>(null);
 const algorithmType = ref<"dfs" | "bfs" | "dijkstra">("dfs");
 
-let generator: Generator<AlgorithmStep> | null = null;
+const generator = ref<Generator<AlgorithmStep> | null>(null);
 let autoTimer: number | null = null;
 
 const isAutoRunning = ref(false);
@@ -45,13 +45,13 @@ function initialize() {
   try {
     switch (algorithmType.value) {
       case "dfs":
-        generator = dfsGenerator(startNodeId.value, graphStore.nodes, graphStore.edges);
+        generator.value = dfsGenerator(startNodeId.value, graphStore.nodes, graphStore.edges);
         break;
       case "bfs":
-        generator = bfsGenerator(startNodeId.value, graphStore.nodes, graphStore.edges);
+        generator.value = bfsGenerator(startNodeId.value, graphStore.nodes, graphStore.edges);
         break;
       case "dijkstra":
-        generator = dijkstraGenerator(startNodeId.value, graphStore.nodes, graphStore.edges);
+        generator.value = dijkstraGenerator(startNodeId.value, graphStore.nodes, graphStore.edges);
         break;
     }
 
@@ -68,9 +68,9 @@ function initialize() {
 }
 
 function nextStep() {
-  if (!generator) return;
+  if (!generator.value) return;
 
-  const result = generator.next();
+  const result = generator.value.next();
   if (!result.done) {
     currentStep.value = result.value;
     stepIndex.value++;
@@ -85,11 +85,11 @@ function nextStep() {
 }
 
 function autoRun() {
-  if (!generator || isAutoRunning.value) return;
+  if (!generator.value || isAutoRunning.value) return;
 
   isAutoRunning.value = true;
   autoTimer = window.setInterval(() => {
-    const result = generator?.next();
+    const result = generator.value?.next();
     if (result && !result.done) {
       currentStep.value = result.value;
       stepIndex.value++;
@@ -112,7 +112,7 @@ function stop() {
 
 function reset() {
   stop();
-  generator = null;
+  generator.value = null;
   currentStep.value = null;
   stepIndex.value = 0;
   emit("stepChange", null);
