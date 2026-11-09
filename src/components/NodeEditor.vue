@@ -103,7 +103,6 @@ function renameNode() {
   border-radius: 12px;
   color: #ffffff;
   width: 100%;
-  height: 100%;
   box-sizing: border-box;
   font-family: "Segoe UI", sans-serif;
 }
@@ -125,9 +124,8 @@ function renameNode() {
   padding: 8px 12px;
   border: 1px solid #cbd5e1;
   background-color: #ffffff;
-  -webkit-text-fill-color: #1e2022;
   border-radius: 6px;
-  font-size: 13px;
+  font-size: 13px
 }
 
 .add-node button {

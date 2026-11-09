@@ -241,7 +241,7 @@ select {
   border-radius: 8px;
   border: none;
   background: #1e293b;
-  color: white;
+  color: #ffffff;
   font-size: 13px;
   cursor: pointer;
 }

@@ -269,7 +269,7 @@ function getNodeName(nodeId: string): string {
   gap: 8px;
   cursor: pointer;
   font-size: 13px;
-  color: #1e293b;
+  color: #ffffff;
 }
 
 .add-edge > button {
