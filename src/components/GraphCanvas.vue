@@ -542,12 +542,15 @@ function resizeCanvas() {
     canvasRef.value.width = width.value;
     canvasRef.value.height = height.value;
 
-    // Центрируем только если пользователь еще не взаимодействовал с графом
-    if (!hasUserInteracted && graphStore.nodes.length > 0) {
-      centerGraph();
-    } else {
-      draw(); // Просто перерисовываем с новыми размерами
-    }
+    //requestAnimationFrame, чтобы дождаться обновления canvas
+    requestAnimationFrame(() => {
+      draw();
+      
+      // Центрируем только если пользователь не взаимодействовал
+      if (!hasUserInteracted && graphStore.nodes.length > 0) {
+        centerGraph();
+      }
+    });
   }
 }
 
@@ -620,6 +623,13 @@ watch(
   },
   { deep: true },
 );
+
+// Следим за изменением размеров canvas и перерисовываем
+watch([width, height], () => {
+  requestAnimationFrame(() => {
+    draw();
+  });
+});
 
 // Экспортируем функции для использования извне
 defineExpose({
