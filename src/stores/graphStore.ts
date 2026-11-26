@@ -289,5 +289,14 @@ export const useGraphStore = defineStore("graph", {
       this.selectedNodeId = undefined;
       this.selectedEdgeId = undefined;
     },
+
+    applyLayout(positions: Record<string, { x: number; y: number }>): void {
+      for (const node of this.nodes) {
+        if (positions[node.id]) {
+          node.x = positions[node.id].x;
+          node.y = positions[node.id].y;
+        }
+      }
+    },
   },
 });

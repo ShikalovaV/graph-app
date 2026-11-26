@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, registerRuntimeCompiler } from "vue";
 import { useGraphStore } from "../stores/graphStore";
+import { useGraphLayout} from "../composables/useGraphLayout"
 
 const graphStore = useGraphStore();
+const { layoutCircle } = useGraphLayout();
 
 const newNodeName = ref("");
 
@@ -11,6 +13,22 @@ const selectedNode = computed(() => {
   if (!graphStore.selectedNodeId) return null;
   return graphStore.nodes.find((n) => n.id === graphStore.selectedNodeId);
 });
+
+function arrangeInCircle() {
+  if (graphStore.nodes.length === 0) {
+    alert('Нет узлов для расстанвоки');
+    return
+  }
+
+  //радиус зависит о количества узлов, но не меньше 150 и не боле 300
+  const radius = Math.min(300, Math.max(150, graphStore.nodes.length * 80));
+
+  const centerX = 400;
+  const centerY = 300;
+
+  const positions = layoutCircle(graphStore.nodes, centerX, centerY, radius);
+  graphStore.applyLayout(positions);
+}
 
 // Добавление нового узла
 function addNode() {
@@ -63,7 +81,13 @@ function renameNode() {
       />
       <button @click="addNode">Добавить</button>
     </div>
-
+    
+    <!-- Авто-раскладка -->
+    <div class="layuot-section">
+      <button @click="arrangeInCircle" class="btn-layout" :disabled="graphStore.nodes.length === 0">
+        ⭕ Расставить по кругу
+      </button>
+    </div>
     <!-- Список узлов -->
     <div class="nodes-list">
       <div
@@ -231,5 +255,32 @@ function renameNode() {
 
 .selected-actions button.danger:hover {
   background: #dc2626;
+}
+
+.layout-section {
+  margin-bottom: 12px;
+}
+
+.btn-layout {
+  width: 100%;
+  padding: 8px 12px;
+  margin-bottom: 22px;
+  background: #3b82f6;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  transition: background 0.2s;
+}
+
+.btn-layout:hover:not(:disabled) {
+  background: #2563eb;
+}
+
+.btn-layout:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 </style>
