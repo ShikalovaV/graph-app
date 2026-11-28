@@ -83,7 +83,7 @@ function renameNode() {
     </div>
     
     <!-- Авто-раскладка -->
-    <div class="layuot-section">
+    <div class="layout-section">
       <button @click="arrangeInCircle" class="btn-layout" :disabled="graphStore.nodes.length === 0">
         ⭕ Расставить по кругу
       </button>

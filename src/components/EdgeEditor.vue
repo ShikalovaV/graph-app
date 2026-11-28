@@ -212,6 +212,7 @@ function getNodeName(nodeId: string): string {
   padding: 16px;
   border-radius: 12px;
   height: 100%;
+  width: 100%;
   color: #ffffff;
   box-sizing: border-box;
   font-family: "Segoe UI", sans-serif;
